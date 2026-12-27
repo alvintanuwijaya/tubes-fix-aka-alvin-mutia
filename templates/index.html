@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RuteKita · Permutasi Jadwal Wisata: Iteratif vs Rekursif</title>
+<meta name="description" content="Membandingkan Heap's Algorithm iteratif dan rekursif untuk menyusun seluruh kemungkinan jadwal kunjungan wisata. Tugas Besar Analisis Kompleksitas Algoritma.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a href="#atas" class="logo"><span class="logo-dot"></span>RuteKita</a>
+  <nav aria-label="Navigasi utama">
+    <a href="#hasil">Ringkasan</a>
+    <a href="#tabel">Tabel</a>
+    <a href="#grafik">Grafik</a>
+    <a href="#jadwal">Jadwal</a>
+    <a href="#analisis">Analisis</a>
+  </nav>
+  <a href="#uji" class="pill pill-dark nav-cta">Mulai uji</a>
+</header>
+
+<main id="atas">
+
+<!-- ============ HERO + FORM ============ -->
+<section class="hero">
+  <div class="hero-bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  </div>
+  <div class="hero-inner">
+    <p class="eyebrow">Analisis Kompleksitas Algoritma · O(n!)</p>
+    <h1>Satu liburan,<br><em>ribuan</em> urutan rute.</h1>
+    <p class="lead">Hitung seluruh kemungkinan susunan jadwal kunjungan wisata dari <strong>{{.TotalDest}}</strong> destinasi di Indonesia, lalu adu <em>Heap's Algorithm</em> versi iteratif melawan rekursif.</p>
+
+    <form id="uji" class="booking" action="/" method="get">
+      <fieldset class="mode">
+        <legend>Algoritma</legend>
+        <label><input type="radio" name="mode" value="iterative" {{if eq .SelectedMode "iterative"}}checked{{end}}><span>Iteratif</span></label>
+        <label><input type="radio" name="mode" value="recursive" {{if eq .SelectedMode "recursive"}}checked{{end}}><span>Rekursif</span></label>
+        <label><input type="radio" name="mode" value="both" {{if eq .SelectedMode "both"}}checked{{end}}><span>Keduanya</span></label>
+      </fieldset>
+
+      <div class="fields">
+        <label class="field">
+          <span class="field-label">Kota</span>
+          <select name="city">
+            {{range .Cities}}<option value="{{.}}" {{if eq . $.SelectedCity}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label class="field field-sm">
+          <span class="field-label">Ukuran input (n)</span>
+          <input type="number" name="n" min="1" max="10" value="{{.PrimaryN}}" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Daftar ukuran uji</span>
+          <input type="text" name="sizes" value="{{.SizesRaw}}" placeholder="mis. 1, 3, 5, 8, 10">
+        </label>
+        <label class="field field-sm">
+          <span class="field-label">Sampel jadwal</span>
+          <input type="number" name="sampel" min="1" max="50" value="{{.BatasSampel}}">
+        </label>
+        <button type="submit" class="pill pill-accent go">Jalankan uji <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="hint">n dibatasi 1–10 karena jumlah permutasi tumbuh faktorial (10! = 3.628.800).</p>
+      {{if .ErrorMessage}}<p class="alert" role="alert">{{.ErrorMessage}}</p>{{end}}
+    </form>
+  </div>
+</section>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track">
+    <span>Monumen Nasional</span><span>Kota Tua</span><span>Taman Impian Jaya Ancol</span><span>TMII</span><span>Ragunan</span><span>Candi Prambanan</span><span>Keraton Yogyakarta</span><span>Lawang Sewu</span><span>Floating Market Lembang</span><span>Jembatan Suramadu</span>
+    <span>Monumen Nasional</span><span>Kota Tua</span><span>Taman Impian Jaya Ancol</span><span>TMII</span><span>Ragunan</span><span>Candi Prambanan</span><span>Keraton Yogyakarta</span><span>Lawang Sewu</span><span>Floating Market Lembang</span><span>Jembatan Suramadu</span>
+  </div>
+</div>
+
+<!-- ============ RINGKASAN ============ -->
+<section id="hasil" class="sec">
+  <div class="sec-head">
+    <p class="eyebrow">Hasil untuk n = {{.PrimaryN}} · {{.SelectedCity}}</p>
+    <h2>Ringkasan pengujian</h2>
+    <p class="sec-sub">Mode: <strong>{{.ModeLabel}}</strong>. Sumber data: <code>{{.SumberDataset}}</code>.</p>
+  </div>
+
+  <div class="cards">
+    <article class="card"><p class="card-k">Jumlah permutasi</p><p class="card-v">{{.PrimaryPerm}}</p><p class="card-n">n! jadwal berbeda</p></article>
+    <article class="card"><p class="card-k">Jumlah swap</p><p class="card-v">{{.PrimarySwap}}</p><p class="card-n">n! − 1 pertukaran</p></article>
+    <article class="card"><p class="card-k">Panggilan rekursif</p><p class="card-v">{{.PrimaryCalls}}</p><p class="card-n">T(n) = n·T(n−1) + 1</p></article>
+    {{if .ShowIter}}<article class="card card-iter"><p class="card-k"><i class="dot dot-i"></i>Waktu iteratif</p><p class="card-v">{{.PrimaryIterUs}}</p><p class="card-n">rata-rata per eksekusi</p></article>{{end}}
+    {{if .ShowRek}}<article class="card card-rek"><p class="card-k"><i class="dot dot-r"></i>Waktu rekursif</p><p class="card-v">{{.PrimaryRekUs}}</p><p class="card-n">rata-rata per eksekusi</p></article>{{end}}
+    {{if and .ShowIter .ShowRek}}<article class="card card-hl"><p class="card-k">Rasio rekursif / iteratif</p><p class="card-v">{{.PrimaryRatio}}</p><p class="card-n">selisih {{.PrimaryDiffUs}}</p></article>{{end}}
+  </div>
+
+  <h3 class="sub">Destinasi yang diuji (n = {{.PrimaryN}})</h3>
+  <ul class="chips">
+    {{range .DestinasiUji}}<li class="chip"><b>{{.PlaceName}}</b><small>{{.City}} · {{.Category}} · Rp{{.Price}} · {{.TimeMinutes}} mnt</small></li>{{end}}
+  </ul>
+</section>
+
+<!-- ============ TABEL ============ -->
+<section id="tabel" class="sec sec-dark">
+  <div class="sec-head">
+    <p class="eyebrow">Perbandingan running time</p>
+    <h2>Tabel hasil pengukuran</h2>
+    <p class="sec-sub">Setiap ukuran dijalankan berulang kali lalu dirata-rata agar waktu yang sangat kecil tetap terukur.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>n</th><th>Permutasi (n!)</th><th>Swap</th><th>Panggilan rekursif</th>
+          {{if .ShowIter}}<th>Iteratif</th>{{end}}
+          {{if .ShowRek}}<th>Rekursif</th>{{end}}
+          {{if and .ShowIter .ShowRek}}<th>Selisih</th><th>Rasio</th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td><b>{{.N}}</b></td><td>{{.PermText}}</td><td>{{.SwapText}}</td><td>{{.CallsText}}</td>
+          {{if $.ShowIter}}<td class="c-i">{{.IterText}}</td>{{end}}
+          {{if $.ShowRek}}<td class="c-r">{{.RekText}}</td>{{end}}
+          {{if and $.ShowIter $.ShowRek}}<td>{{.DiffText}}</td><td>{{.RatioText}}</td>{{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ GRAFIK ============ -->
+<section id="grafik" class="sec">
+  <div class="sec-head">
+    <p class="eyebrow">Visualisasi</p>
+    <h2>Grafik running time</h2>
+    <p class="sec-sub">Waktu eksekusi naik sangat tajam seiring n. Skala logaritmik membuat pertumbuhan faktorial terlihat hampir sebagai garis lurus.</p>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-bar">
+      <p class="legend">
+        {{if .ShowIter}}<span><i class="dot dot-i"></i>Iteratif</span>{{end}}
+        {{if .ShowRek}}<span><i class="dot dot-r"></i>Rekursif</span>{{end}}
+      </p>
+      <div class="toggle" role="group" aria-label="Skala sumbu Y">
+        <button type="button" class="tg on" data-scale="log">Skala log</button>
+        <button type="button" class="tg" data-scale="lin">Skala linear</button>
+      </div>
+    </div>
+    <div id="chart" class="chart" data-iter="{{.ShowIter}}" data-rek="{{.ShowRek}}"></div>
+    <noscript><p class="hint">Aktifkan JavaScript untuk melihat grafik. Data tersedia pada tabel di atas.</p></noscript>
+  </div>
+</section>
+
+<!-- ============ JADWAL ============ -->
+<section id="jadwal" class="sec sec-dark">
+  <div class="sec-head">
+    <p class="eyebrow">Contoh keluaran</p>
+    <h2>Contoh urutan jadwal</h2>
+    <p class="sec-sub">{{len .SampelJadwal}} dari {{.PrimaryPerm}} kemungkinan susunan untuk n = {{.PrimaryN}}.</p>
+  </div>
+  <ol class="trip">
+    {{range .SampelJadwal}}
+    <li>
+      <span class="trip-no">{{.Nomor}}</span>
+      <span class="trip-route">{{.UrutanRute}}</span>
+      <span class="trip-meta"><b>Rp{{.TotalHarga}}</b> · {{.TotalDurasi}} menit</span>
+    </li>
+    {{end}}
+  </ol>
+</section>
+
+<!-- ============ ANALISIS ============ -->
+<section id="analisis" class="sec">
+  <div class="sec-head">
+    <p class="eyebrow">Teori kompleksitas</p>
+    <h2>Mengapa keduanya O(n!)</h2>
+  </div>
+  <div class="cols">
+    <article class="card card-lg">
+      <h3>Iteratif</h3>
+      <p>Heap's Algorithm dengan larik penghitung <code>c[]</code>. Satu <code>while</code> menghasilkan permutasi baru setiap satu swap, sehingga total kerja sebanding dengan jumlah permutasi.</p>
+      <p class="formula">T(n) = Θ(n!)</p>
+      <p class="card-n">Ruang tambahan O(n), tanpa tumpukan panggilan.</p>
+    </article>
+    <article class="card card-lg">
+      <h3>Rekursif</h3>
+      <p>Heap's Algorithm menghasilkan permutasi dari <code>n−1</code> elemen, menukar satu elemen, lalu mengulang. Relasi rekurensinya <code>T(n) = n·T(n−1) + O(1)</code>.</p>
+      <p class="formula">T(n) = Θ(n!)</p>
+      <p class="card-n">Ruang O(n) untuk tumpukan rekursi; ada overhead pemanggilan fungsi.</p>
+    </article>
+    <article class="card card-lg card-hl">
+      <h3>Kesimpulan</h3>
+      <p>Kelas kompleksitas keduanya sama, yaitu faktorial. Perbedaan hanya pada konstanta: versi iteratif umumnya sedikit lebih cepat karena tidak ada biaya <em>function call</em>. Untuk n ≥ 11 keduanya tidak lagi praktis.</p>
+      <p class="formula">10! = 3.628.800</p>
+    </article>
+  </div>
+
+  <h3 class="sub">Ringkasan dataset</h3>
+  <div class="cards cards-4">
+    <article class="card"><p class="card-k">Destinasi</p><p class="card-v">{{.TotalDest}}</p></article>
+    <article class="card"><p class="card-k">Rating</p><p class="card-v">{{.TotalRatings}}</p></article>
+    <article class="card"><p class="card-k">Paket wisata</p><p class="card-v">{{.TotalPackages}}</p></article>
+    <article class="card"><p class="card-k">Pengguna</p><p class="card-v">{{.TotalUsers}}</p></article>
+  </div>
+
+  <div class="scroll scroll-light">
+    <table class="t-light">
+      <thead><tr><th>Kota</th><th>Destinasi</th><th>Rata-rata harga</th><th>Rata-rata durasi</th><th>Rata-rata rating</th></tr></thead>
+      <tbody>
+        {{range .CityStats}}<tr><td><b>{{.City}}</b></td><td>{{.Count}}</td><td>{{.AvgPrice}}</td><td>{{.AvgDurasi}}</td><td>{{.AvgRating}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div>
+    <p class="logo"><span class="logo-dot"></span>RuteKita</p>
+    <p>Tugas Besar Analisis Kompleksitas Algoritma 2026/2027<br>Generate Permutasi · Domain Pariwisata</p>
+  </div>
+  <p class="foot-src">Data: GetLoc — Indonesia Tourism Destination Dataset (Kaggle).</p>
+</footer>
+
+<script>
+(function () {
+  var rows = JSON.parse({{.RowsJSON}});
+  var host = document.getElementById('chart');
+  var showI = host.dataset.iter === 'true';
+  var showR = host.dataset.rek === 'true';
+  var scale = 'log';
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function fmt(us) {
+    if (us >= 1e6) return (us / 1e6).toFixed(us >= 1e7 ? 0 : 1) + ' s';
+    if (us >= 1e3) return (us / 1e3).toFixed(us >= 1e4 ? 0 : 1) + ' ms';
+    if (us >= 1) return (us >= 100 ? us.toFixed(0) : us.toFixed(1)) + ' µs';
+    return (us * 1000).toFixed(0) + ' ns';
+  }
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function draw() {
+    host.innerHTML = '';
+    if (!rows.length) return;
+    var W = 900, H = 420, m = { l: 70, r: 24, t: 20, b: 52 };
+    var iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Grafik running time iteratif dan rekursif terhadap n' });
+
+    var vals = [];
+    rows.forEach(function (r) {
+      if (showI) vals.push(Math.max(r.iter_us, 0.001));
+      if (showR) vals.push(Math.max(r.rek_us, 0.001));
+    });
+    var vmax = Math.max.apply(null, vals), vmin = Math.min.apply(null, vals);
+    var lo, hi, ticks = [];
+    if (scale === 'log') {
+      lo = Math.floor(Math.log10(vmin)); hi = Math.ceil(Math.log10(vmax));
+      if (hi === lo) hi = lo + 1;
+      for (var p = lo; p <= hi; p++) ticks.push(Math.pow(10, p));
+    } else {
+      lo = 0; hi = vmax * 1.1;
+      for (var t = 0; t <= 4; t++) ticks.push(hi * t / 4);
+    }
+    function y(v) {
+      v = Math.max(v, 0.001);
+      var f = scale === 'log' ? (Math.log10(v) - lo) / (hi - lo) : v / hi;
+      return m.t + ih - f * ih;
+    }
+    var n = rows.length;
+    function x(i) { return n === 1 ? m.l + iw / 2 : m.l + (iw * i) / (n - 1); }
+
+    ticks.forEach(function (tv) {
+      var yy = scale === 'log' ? y(tv) : m.t + ih - (tv / hi) * ih;
+      svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'gl' }));
+      svg.appendChild(el('text', { x: m.l - 10, y: yy + 4, class: 'ax', 'text-anchor': 'end' }, tv === 0 ? '0' : fmt(tv)));
+    });
+    rows.forEach(function (r, i) {
+      svg.appendChild(el('text', { x: x(i), y: H - 26, class: 'ax', 'text-anchor': 'middle' }, r.n));
+    });
+    svg.appendChild(el('text', { x: m.l + iw / 2, y: H - 4, class: 'axt', 'text-anchor': 'middle' }, 'Ukuran input n (jumlah destinasi)'));
+
+    function series(key, cls, label) {
+      var d = rows.map(function (r, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r[key]).toFixed(1); }).join(' ');
+      svg.appendChild(el('path', { d: d, class: 'ln ' + cls }));
+      rows.forEach(function (r, i) {
+        var c = el('circle', { cx: x(i), cy: y(r[key]), r: 5.5, class: 'pt ' + cls });
+        c.appendChild(el('title', {}, label + ' · n=' + r.n + ' · ' + fmt(r[key])));
+        svg.appendChild(c);
+      });
+    }
+    if (showR) series('rek_us', 'sr', 'Rekursif');
+    if (showI) series('iter_us', 'si', 'Iteratif');
+    host.appendChild(svg);
+  }
+
+  document.querySelectorAll('.tg').forEach(function (b) {
+    b.addEventListener('click', function () {
+      scale = b.dataset.scale;
+      document.querySelectorAll('.tg').forEach(function (o) { o.classList.toggle('on', o === b); });
+      draw();
+    });
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
